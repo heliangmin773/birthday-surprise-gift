@@ -206,18 +206,15 @@
     if (sfx.enabled) sfx.ding();
   });
 
-  // --- STAGE 0 -> STAGE 1 ---
+  // --- STAGE 0 -> STAGE 1 (Zero camera permission prompts!) ---
   document.getElementById('btn-start-surprise').addEventListener('click', () => {
     sfx.init();
     sfx.ding();
     showStage('photo', 0);
   });
 
-  // --- STAGE 1: Fake Camera Beauty Scan -> 98 Score ---
+  // --- STAGE 1: Zero-Permission Simulated Beauty Camera -> 98 Score ---
   const cameraFrame = document.getElementById('camera-frame');
-  const cameraPortrait = document.getElementById('camera-portrait');
-  const cameraVideo = document.getElementById('camera-video');
-  const btnToggleRealCam = document.getElementById('btn-toggle-real-cam');
   const shutterFlash = document.getElementById('shutter-flash');
   const scanBeam = document.getElementById('scan-beam');
   const scanStatusText = document.getElementById('scan-status-text');
@@ -227,50 +224,7 @@
   const beautyScoreNum = document.getElementById('beauty-score-num');
   const photoInstruction = document.getElementById('photo-instruction');
 
-  let mediaStream = null;
-  let usingRealCam = false;
   let photoTaken = false;
-
-  function stopCameraStream() {
-    if (mediaStream) {
-      mediaStream.getTracks().forEach((t) => t.stop());
-      mediaStream = null;
-    }
-  }
-
-  btnToggleRealCam.addEventListener('click', async () => {
-    if (photoTaken) return;
-    if (usingRealCam) {
-      stopCameraStream();
-      usingRealCam = false;
-      cameraVideo.hidden = true;
-      cameraPortrait.hidden = false;
-      btnToggleRealCam.textContent = '真镜自拍';
-      hudSensorStatus.textContent = '美颜魔镜 · 已锁定寿星';
-      return;
-    }
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      scanStatusText.textContent = '当前环境已启用免权限美颜魔镜模式，直接按快门即可～';
-      return;
-    }
-
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user' },
-        audio: false
-      });
-      cameraVideo.srcObject = mediaStream;
-      await cameraVideo.play();
-      usingRealCam = true;
-      cameraPortrait.hidden = true;
-      cameraVideo.hidden = false;
-      btnToggleRealCam.textContent = '切回插画镜';
-      hudSensorStatus.textContent = '前置真镜 · 实时美颜中';
-    } catch (_err) {
-      scanStatusText.textContent = '已自动切换免权限美颜魔镜，直接点击快门拍照即可～';
-    }
-  });
 
   document.getElementById('btn-take-photo').addEventListener('click', () => {
     if (photoTaken) return;
@@ -278,12 +232,7 @@
     sfx.shutter();
     if (navigator.vibrate) navigator.vibrate(35);
 
-    // Freeze live video frame if active
-    if (usingRealCam && !cameraVideo.paused) {
-      cameraVideo.pause();
-    }
     cameraFrame.classList.add('captured');
-    btnToggleRealCam.hidden = true;
 
     // Trigger white shutter flash
     shutterFlash.classList.add('fire');
