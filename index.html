@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>寿星专属生日惊喜 · 幸运礼金抽奖</title>
+  <meta name="description" content="一份只属于你的生日惊喜挑战：完成颜值鉴定与默契问答，开启专属生日心愿礼金池。" />
+  <meta name="theme-color" content="#FDF8F4" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23D93B52'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='34' fill='%23FFE7A3'%3E%E2%99%9B%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="mobile-shell">
+    <header class="top-header">
+      <div class="brand-mark">
+        <span class="brand-crown" aria-hidden="true">♛</span>
+        <span class="brand-label">寿星限定企划</span>
+      </div>
+      <button id="btn-sound-toggle" class="icon-btn" type="button" aria-label="切换音效">
+        <span id="sound-icon">♪ 音效开</span>
+      </button>
+    </header>
+
+    <nav class="stepper" aria-label="闯关进度">
+      <div class="step-item" id="step-nav-1" data-state="upcoming">
+        <span class="step-num">01</span>
+        <span class="step-name">颜值鉴定</span>
+      </div>
+      <div class="step-line" id="step-line-1"></div>
+      <div class="step-item" id="step-nav-2" data-state="upcoming">
+        <span class="step-num">02</span>
+        <span class="step-name">智商核验</span>
+      </div>
+      <div class="step-line" id="step-line-2"></div>
+      <div class="step-item" id="step-nav-3" data-state="upcoming">
+        <span class="step-num">03</span>
+        <span class="step-name">惊喜抽奖</span>
+      </div>
+    </nav>
+
+    <main class="stage-container">
+      <!-- STAGE 0: Romantic Welcome Cover -->
+      <section id="stage-welcome" class="stage active" aria-labelledby="welcome-title">
+        <div class="stationery-card welcome-card">
+          <div class="hero-art-wrap">
+            <img src="/assets/gift-emblem.jpg" alt="生日礼盒插画" class="hero-art" />
+          </div>
+          <p class="eyebrow">HAPPY BIRTHDAY · MY LOVE</p>
+          <h1 id="welcome-title" class="serif-title">寿星专属生日抽奖</h1>
+          <p class="lead-copy">
+            亲爱的小寿星，你有一份神秘生日礼金待拆封。<br />
+            最高可抽中 <strong>¥10,888</strong> 生日心愿大奖！
+          </p>
+
+          <div class="rule-checklist">
+            <div class="rule-row">
+              <span class="rule-index">壹</span>
+              <div class="rule-text">
+                <strong>拍照颜值鉴定</strong>
+                <span>确认是否为全宇宙最可爱的寿星本人</span>
+              </div>
+            </div>
+            <div class="rule-row">
+              <span class="rule-index">贰</span>
+              <div class="rule-text">
+                <strong>高能智商核验</strong>
+                <span>两道超高难度算术题防止被大奖砸晕</span>
+              </div>
+            </div>
+            <div class="rule-row">
+              <span class="rule-index">叁</span>
+              <div class="rule-text">
+                <strong>开启生日奖金转盘</strong>
+                <span>¥18 — ¥10,888 现金红包全凭寿星手气</span>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-start-surprise" class="primary-btn" type="button">
+            <span>立即开启身份核验</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- STAGE 1: Fake Camera Beauty Assessment (98 Points) -->
+      <section id="stage-photo" class="stage" aria-labelledby="photo-title" hidden>
+        <div class="stationery-card">
+          <div class="stage-head">
+            <p class="eyebrow">STEP 01 · BEAUTY SCAN</p>
+            <h2 id="photo-title" class="serif-subtitle">第一关：寿星颜值鉴定</h2>
+            <p class="sub-copy" id="photo-instruction">请假装对准镜头甜甜一笑，点击快门完成采样</p>
+          </div>
+
+          <div class="camera-frame" id="camera-frame">
+            <img
+              src="/assets/beauty-portrait.jpg"
+              alt="寿星美颜取景框"
+              class="camera-portrait"
+              id="camera-portrait"
+            />
+            <video id="camera-video" class="camera-video" playsinline muted hidden></video>
+
+            <!-- Viewfinder HUD Overlay -->
+            <div class="viewfinder-hud">
+              <span class="corner tl"></span>
+              <span class="corner tr"></span>
+              <span class="corner bl"></span>
+              <span class="corner br"></span>
+
+              <div class="hud-top-bar">
+                <span class="hud-tag" id="hud-sensor-status">美颜魔镜 · 已锁定寿星</span>
+                <button id="btn-toggle-real-cam" class="hud-cam-switch" type="button">
+                  真镜自拍
+                </button>
+              </div>
+
+              <div class="face-reticle" id="face-reticle">
+                <span class="float-metric m1">甜度超标</span>
+                <span class="float-metric m2">星眸 99.9%</span>
+              </div>
+
+              <div class="scan-beam" id="scan-beam" hidden></div>
+
+              <div class="hud-bottom-bar">
+                <span id="scan-status-text">焦距 35mm · 柔光人像模式已就绪</span>
+              </div>
+            </div>
+
+            <!-- White Shutter Flash -->
+            <div class="shutter-flash" id="shutter-flash"></div>
+          </div>
+
+          <!-- Pre-capture Controls -->
+          <div id="photo-action-area" class="camera-controls">
+            <button id="btn-take-photo" class="shutter-btn-wrap" type="button" aria-label="点击拍照鉴定">
+              <span class="shutter-outer">
+                <span class="shutter-inner"></span>
+              </span>
+              <span class="shutter-caption">点击快门拍照鉴定</span>
+            </button>
+          </div>
+
+          <!-- Post-capture 98 Score Report -->
+          <div id="beauty-report" class="beauty-report" hidden>
+            <div class="score-hero">
+              <div class="score-label-col">
+                <span class="report-badge">AI 美貌鉴定报告</span>
+                <strong class="report-verdict">仙女下凡 · 颜值爆表</strong>
+              </div>
+              <div class="score-number-wrap">
+                <span id="beauty-score-num" class="score-number">0</span>
+                <span class="score-unit">分</span>
+              </div>
+            </div>
+
+            <div class="metric-bars">
+              <div class="metric-item">
+                <span>笑容治愈力</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 99%"></div></div>
+                <strong>99</strong>
+              </div>
+              <div class="metric-item">
+                <span>男友心动指数</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div>
+                <strong>MAX</strong>
+              </div>
+            </div>
+
+            <p class="cheeky-note">
+              鉴定结论：<strong>98 分超高颜值！</strong>扣掉 2 分是因为怕你太骄傲（其实本人比照片还要好看一百倍～）
+            </p>
+
+            <button id="btn-to-step2" class="primary-btn" type="button">
+              <span>颜值过关！进入智商鉴定</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 2: IQ Verification (1+1=?, 2+2=?) -->
+      <section id="stage-iq" class="stage" aria-labelledby="iq-title" hidden>
+        <div class="stationery-card">
+          <div class="stage-head">
+            <p class="eyebrow">STEP 02 · GENIUS CHECK</p>
+            <h2 id="iq-title" class="serif-subtitle">第二关：寿星智商验证</h2>
+            <p class="sub-copy">请连续答对两道世界级算术难题，解锁终极奖金池</p>
+          </div>
+
+          <div id="iq-quiz-box" class="quiz-box">
+            <div class="quiz-progress-row">
+              <span id="quiz-step-tag" class="quiz-pill">第 1 / 2 题</span>
+              <span class="quiz-difficulty">难度系数：★★★★★</span>
+            </div>
+
+            <div class="math-board" id="math-board">
+              <div class="math-expression" id="math-expression">1 + 1 = ?</div>
+              <p class="math-subhint" id="math-subhint">请保持冷静，认真思考后作答</p>
+            </div>
+
+            <div class="options-grid" id="options-grid">
+              <!-- Populated dynamically by app.js -->
+            </div>
+
+            <p class="quiz-feedback" id="quiz-feedback" role="status" aria-live="polite"></p>
+          </div>
+
+          <!-- IQ Passed Summary -->
+          <div id="iq-report" class="iq-report" hidden>
+            <div class="stamp-seal">SSS 级天才认证</div>
+            <h3 class="iq-pass-title">智商核验满分通过！</h3>
+            <p class="iq-pass-desc">
+              不仅拥有 <strong>98 分</strong> 绝世美貌，连 <code>1+1=2</code> 和 <code>2+2=4</code> 都能秒答，简直是美貌与智慧并存的小天才！
+            </p>
+            <div class="verified-summary">
+              <div class="v-chip">✓ 颜值鉴定：98 分</div>
+              <div class="v-chip">✓ 智商鉴定：满分</div>
+            </div>
+            <button id="btn-to-step3" class="primary-btn" type="button">
+              <span>前往终极环节 · 抽取生日大奖</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 3: Birthday Lottery Wheel (Slow Creep to 10888) -->
+      <section id="stage-lottery" class="stage" aria-labelledby="lottery-title" hidden>
+        <div class="stationery-card lottery-card">
+          <div class="stage-head compact">
+            <p class="eyebrow">STEP 03 · BIRTHDAY JACKPOT</p>
+            <h2 id="lottery-title" class="serif-subtitle">第三关：寿星幸运大抽奖</h2>
+          </div>
+
+          <!-- Complete 9 Prize Amounts Display -->
+          <div class="prize-pool-strip" aria-label="奖池金额一览">
+            <span class="p-tag">¥18</span>
+            <span class="p-tag">¥28</span>
+            <span class="p-tag">¥38</span>
+            <span class="p-tag">¥58</span>
+            <span class="p-tag">¥188</span>
+            <span class="p-tag">¥588</span>
+            <span class="p-tag">¥1888</span>
+            <span class="p-tag">¥6888</span>
+            <span class="p-tag gold">♛ ¥10888</span>
+          </div>
+
+          <!-- Live Pointer Readout -->
+          <div class="pointer-readout" id="pointer-readout">
+            <span class="readout-caption">当前指针指向</span>
+            <strong class="readout-amount" id="readout-amount">准备开抽</strong>
+          </div>
+
+          <!-- High-DPI Canvas Wheel Stage -->
+          <div class="wheel-stage" id="wheel-stage">
+            <div class="wheel-pointer" id="wheel-pointer" aria-hidden="true">
+              <svg width="38" height="46" viewBox="0 0 38 46" fill="none">
+                <path d="M19 44L34 14C36.2 9.6 33 4 28 4H10C5 4 1.8 9.6 4 14L19 44Z" fill="#C72C48" stroke="#FFF9F2" stroke-width="3"/>
+                <circle cx="19" cy="13" r="5" fill="#F8D686"/>
+              </svg>
+            </div>
+            <div class="wheel-outer-rim" id="wheel-outer-rim">
+              <canvas id="lottery-wheel" width="320" height="320"></canvas>
+              <div class="wheel-center-cap" aria-hidden="true">
+                <span>寿星</span>
+                <small>好运</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dramatic Suspense Narrative Ticker -->
+          <div class="suspense-banner" id="suspense-banner" role="status" aria-live="polite">
+            双项认证已生效，你有 <strong>1 次</strong> 抽取生日礼金的机会
+          </div>
+
+          <button id="btn-spin-wheel" class="primary-btn pulse-cta" type="button">
+            <span>点击抽取生日现金大奖</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bottom-note">
+      <span>生日快乐 · 愿你岁岁常欢愉，万事皆胜意</span>
+    </footer>
+  </div>
+
+  <!-- Grand Jackpot Celebration Modal (¥10,888) -->
+  <div id="jackpot-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="jackpot-heading" hidden>
+    <div class="voucher-modal">
+      <div class="voucher-ribbon">♛ 寿星锦鲤特等奖 ♛</div>
+      <p class="voucher-eyebrow">HAPPY BIRTHDAY TO MY GIRL</p>
+      <h2 id="jackpot-heading" class="voucher-title">生日快乐，我的宝贝！</h2>
+
+      <div class="voucher-amount-box">
+        <span class="currency">¥</span>
+        <span class="grand-digits" id="grand-digits">10,888</span>
+      </div>
+      <p class="voucher-tag">生日心愿礼金 · 全场最高额度</p>
+
+      <div class="voucher-meta">
+        <div><span>颜值认证</span><strong>98 分（仙女级）</strong></div>
+        <div><span>智商认证</span><strong>SSS 级满分</strong></div>
+        <div><span>兑奖编号</span><strong id="voucher-code">LOVE-10888</strong></div>
+      </div>
+
+      <p class="voucher-love-letter">
+        本来以为停在了 ¥18 小红包，没想到连幸运转盘都偏爱我们家小寿星，硬是慢慢滑到了 <strong>10888</strong>！<br />
+        快截图保存发给我，马上为你兑现生日大奖～
+      </p>
+
+      <button id="btn-claim-prize" class="primary-btn gold-btn" type="button">
+        <span>开心收下 · 截图找男朋友兑奖</span>
+      </button>
+
+      <p id="claim-toast" class="claim-toast" hidden>
+        已为你点亮生日烟花！现在直接手机截图发给男朋友领奖吧 ♡
+      </p>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
