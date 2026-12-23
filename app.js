@@ -73,6 +73,43 @@
 
   const sfx = new SoundEngine();
 
+  // --- Happy Birthday BGM (synthesized, loops) ---
+  let bgmTimer = null;
+  function playBirthdayOnce() {
+    // G G A G C B | G G A G D C | G G G' E C B A | F F E C D C
+    const N = { G: 392, A: 440, B: 493.88, C: 523.25, D: 587.33, E: 659.25, F: 698.46, G2: 783.99 };
+    const seq = [
+      ['G',.75],['G',.25],['A',1],['G',1],['C',1],['B',2],
+      ['G',.75],['G',.25],['A',1],['G',1],['D',1],['C',2],
+      ['G',.75],['G',.25],['G2',1],['E',1],['C',1],['B',1],['A',2],
+      ['F',.75],['F',.25],['E',1],['C',1],['D',1],['C',2]
+    ];
+    const beat = 0.42;
+    let t = 0;
+    seq.forEach(([n, d]) => { sfx.tone(N[n], d * beat * 0.95, 'triangle', 0.07, t); t += d * beat; });
+    return t * 1000;
+  }
+  function startBgm() {
+    if (bgmTimer) return;
+    sfx.init();
+    const loop = () => { const ms = playBirthdayOnce(); bgmTimer = setTimeout(loop, ms + 1200); };
+    loop();
+    const b = document.getElementById('btn-bgm'); if (b) b.textContent = '🎵';
+  }
+  function stopBgm() {
+    if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
+    const b = document.getElementById('btn-bgm'); if (b) b.textContent = '🔇';
+  }
+  document.addEventListener('pointerdown', function once() {
+    document.removeEventListener('pointerdown', once);
+    startBgm();
+  });
+  const bgmBtn = document.getElementById('btn-bgm');
+  if (bgmBtn) bgmBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (bgmTimer) stopBgm(); else startBgm();
+  });
+
   // --- Confetti & Rose Petals Canvas Particle System ---
   const confettiCanvas = document.getElementById('confetti-canvas');
   const cCtx = confettiCanvas.getContext('2d');
