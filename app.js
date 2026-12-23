@@ -763,6 +763,14 @@
         if (v > 0) { SLICES[i].amount = v; SLICES[i].label = '¥' + v; }
       });
       drawWheel(currentWheelDeg);
+      const top = SLICES[0].amount;
+      const walker2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const nodes2 = [];
+      while (walker2.nextNode()) nodes2.push(walker2.currentNode);
+      nodes2.forEach((n) => {
+        if (n.nodeValue.includes('10,888')) n.nodeValue = n.nodeValue.replaceAll('10,888', top.toLocaleString());
+        if (n.nodeValue.includes('10888')) n.nodeValue = n.nodeValue.replaceAll('10888', String(top));
+      });
     }
   }
   const cParam = new URLSearchParams(location.search).get('c');
