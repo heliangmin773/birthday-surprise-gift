@@ -656,6 +656,7 @@
   // Initial draw
   drawWheel(currentWheelDeg);
 
+  let spinCount = 0;
   btnSpinWheel.addEventListener('click', () => {
     if (spinning) return;
     spinning = true;
@@ -664,152 +665,64 @@
     btnSpinWheel.querySelector('span').textContent = '好运转盘旋转中...';
     sfx.init();
 
-    // Target geometry:
-    // Slice 1 (¥18) spans [300°, 340°] mod 360 (center 320°).
-    // Boundary pin between ¥18 (Slice 1) and ¥10888 (Slice 0) is at 340° mod 360 (i.e., 2500°).
-    // Slice 0 (¥10888) center is at 360° mod 360 (i.e., 2520° = 7 * 360°).
-    //
-    // Phase 1 (0ms -> 4500ms): Spin 6+ turns from currentWheelDeg (160°) and STOP inside ¥18 at 2487° (327° mod 360, 13° before 10888!).
-    // Phase 2 (4500ms -> 6450ms): Dead stop on ¥18! Make her believe she only got ¥18 while ¥38 and ¥10888 sit right next to her!
-    // Phase 3 (6450ms -> 10650ms): Miracle slow creep! Slowly, agonizingly inches from 2487° -> 2499.7° (pin tension!) -> snaps over 2500° into ¥10888 -> glides to 2520°!
+    // First spin: forced to panel-selected slice. Later spins: weighted random.
+    let targetIdx;
+    if (spinCount === 0 && Number.isInteger(window.__forcedFirstIndex)) {
+      targetIdx = Math.min(SLICES.length - 1, Math.max(0, window.__forcedFirstIndex));
+    } else if (spinCount === 0) {
+      targetIdx = 0;
+    } else {
+      const w = (window.__weights && window.__weights.length === SLICES.length)
+        ? window.__weights.map((x) => Math.max(0, Number(x) || 0)) : SLICES.map(() => 1);
+      const total = w.reduce((a, b) => a + b, 0) || SLICES.length;
+      let r = Math.random() * total;
+      targetIdx = 0;
+      for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) { targetIdx = i; break; } }
+    }
+    spinCount++;
 
     const startDeg = currentWheelDeg;
-    const fakeStopDeg = 2487; // 6 * 360 + 327 -> solidly inside ¥18, right next to ¥38 and ¥10888!
-    const pinBorderDeg = 2500; // 6 * 360 + 340 -> exact border pin between ¥18 and ¥10888
-    const finalJackpotDeg = 2520; // 7 * 360 -> dead center of ¥10888!
-
-    const phase1Duration = 4500;
-    const phase2Pause = 1950;
-    const phase3CreepDuration = 4200;
-
+    const centerMod = (((-targetIdx * SLICE_DEG) % 360) + 360) % 360;
+    const startMod = ((startDeg % 360) + 360) % 360;
+    let delta = centerMod - startMod;
+    if (delta < 0) delta += 360;
+    const finalDeg = startDeg + 360 * 7 + delta;
+    const duration = 5200;
     const t0 = performance.now();
-    let phase2Triggered = false;
-    let phase3Started = false;
-    let beat2Shown = false;
-    let crossedIntoJackpot = false;
-    let creepAudioCounter = 0;
-
     suspenseBanner.className = 'suspense-banner';
     suspenseBanner.innerHTML = '转盘高速旋转中……屏住呼吸，看看手气如何！';
+    readoutAmount.classList.remove('jackpot-glow');
 
-    function easeOutQuint(t) {
-      return 1 - Math.pow(1 - t, 5);
-    }
-
-    function stepAnimation(now) {
-      const elapsed = now - t0;
-
-      if (elapsed <= phase1Duration) {
-        // Phase 1: Fast spin & smooth deceleration onto ¥18
-        const p = Math.min(1, elapsed / phase1Duration);
-        currentWheelDeg = startDeg + (fakeStopDeg - startDeg) * easeOutQuint(p);
-        drawWheel(currentWheelDeg);
-
-        const idx = getActiveSliceIndex(currentWheelDeg);
-        readoutAmount.textContent = SLICES[idx].label;
-        if (idx !== lastTickSliceIdx) {
-          lastTickSliceIdx = idx;
-          sfx.tick(600 + (1 - p) * 220, 0.08);
-          pulsePointerTick();
-        }
-        requestAnimationFrame(stepAnimation);
-        return;
-      }
-
-      if (elapsed <= phase1Duration + phase2Pause) {
-        // Phase 2: Complete dead stop on ¥18!
-        if (!phase2Triggered) {
-          phase2Triggered = true;
-          currentWheelDeg = fakeStopDeg;
-          drawWheel(currentWheelDeg);
-          readoutAmount.textContent = '¥18';
-          suspenseBanner.className = 'suspense-banner sigh';
-          suspenseBanner.innerHTML = '啊哦……指针停在了 <strong>&nbsp;¥18&nbsp;</strong> 小红包（旁边就是 10888 呀！）';
-          btnSpinWheel.querySelector('span').textContent = '已停在 ¥18...';
-          sfx.sigh();
-        }
-        requestAnimationFrame(stepAnimation);
-        return;
-      }
-
-      const creepElapsed = elapsed - (phase1Duration + phase2Pause);
-      if (creepElapsed <= phase3CreepDuration) {
-        // Phase 3: Dramatic slow creep from ¥18 (2487°) across 2500° into ¥10888 (2520°)
-        if (!phase3Started) {
-          phase3Started = true;
-          wheelStage.classList.add('rumble');
-          if (navigator.vibrate) navigator.vibrate([45, 70, 45]);
-          suspenseBanner.className = 'suspense-banner miracle';
-          suspenseBanner.innerHTML = '咦？！等等……转盘没卡稳，还在慢慢往前动？！';
-          btnSpinWheel.querySelector('span').textContent = '寿星好运加持中...';
-        }
-
-        const cp = Math.min(1, creepElapsed / phase3CreepDuration);
-
-        // Two-part creep curve:
-        // First 68% of creep time: inches slowly from 2487° right up to the pin edge 2499.8°
-        // Last 32% of creep time: overcomes the pin and glides smoothly from 2499.8° to 2520° (center of ¥10888)
-        if (cp < 0.68) {
-          const sub = cp / 0.68;
-          // Subtleratchet micro-steps while creeping toward the pin
-          const smooth = sub * 0.85 + Math.pow(sub, 2) * 0.15;
-          currentWheelDeg = fakeStopDeg + (pinBorderDeg - 0.15 - fakeStopDeg) * smooth;
-          wheelPointer.classList.add('strain');
-
-          if (cp > 0.34 && !beat2Shown) {
-            beat2Shown = true;
-            suspenseBanner.innerHTML = `${window.__cfgName || '寿星'} 98 分美貌光环发力了……再往过滑一点点！！`;
-            if (navigator.vibrate) navigator.vibrate(40);
-          }
-
-          creepAudioCounter++;
-          if (creepAudioCounter % 14 === 0) {
-            sfx.tick(420 + sub * 320, 0.07);
-          }
-        } else {
-          const sub = (cp - 0.68) / 0.32;
-          const easedSnap = 1 - Math.pow(1 - sub, 3);
-          currentWheelDeg = pinBorderDeg - 0.15 + (finalJackpotDeg - (pinBorderDeg - 0.15)) * easedSnap;
-
-          if (!crossedIntoJackpot && currentWheelDeg >= pinBorderDeg + 0.3) {
-            crossedIntoJackpot = true;
-            wheelPointer.classList.remove('strain');
-            wheelStage.classList.remove('rumble');
-            pulsePointerTick();
-            sfx.ding();
-            if (navigator.vibrate) navigator.vibrate([70, 40, 120]);
-            readoutAmount.classList.add('jackpot-glow');
-            suspenseBanner.innerHTML = `奇迹发生！！指针滑进 <strong>&nbsp;¥${SLICES[0].amount.toLocaleString()}&nbsp;</strong> 最高大奖啦！！`;
-            launchCelebration(70);
-          }
-        }
-
-        drawWheel(currentWheelDeg);
-        const idx = getActiveSliceIndex(currentWheelDeg);
-        readoutAmount.textContent = SLICES[idx].label;
-
-        requestAnimationFrame(stepAnimation);
-        return;
-      }
-
-      // Final settle on ¥10,888!
-      currentWheelDeg = finalJackpotDeg;
-      wheelPointer.classList.remove('strain');
-      wheelStage.classList.remove('rumble');
+    function step(now) {
+      const p = Math.min(1, (now - t0) / duration);
+      const eased = 1 - Math.pow(1 - p, 5);
+      currentWheelDeg = startDeg + (finalDeg - startDeg) * eased;
       drawWheel(currentWheelDeg);
-      readoutAmount.textContent = '¥10888';
+      const idx = getActiveSliceIndex(currentWheelDeg);
+      readoutAmount.textContent = SLICES[idx].label;
+      if (idx !== lastTickSliceIdx) {
+        lastTickSliceIdx = idx;
+        sfx.tick(600 + (1 - p) * 220, 0.08);
+        pulsePointerTick();
+      }
+      if (p < 1) { requestAnimationFrame(step); return; }
+      currentWheelDeg = finalDeg;
+      drawWheel(currentWheelDeg);
+      const won = SLICES[targetIdx];
+      readoutAmount.textContent = won.label;
       readoutAmount.classList.add('jackpot-glow');
-      btnSpinWheel.querySelector('span').textContent = `♛ 恭喜抽中 ¥${SLICES[0].amount.toLocaleString()} 最高大奖 ♛`;
-
+      suspenseBanner.className = 'suspense-banner miracle';
+      suspenseBanner.innerHTML = `恭喜抽中 <strong>&nbsp;¥${won.amount.toLocaleString()}&nbsp;</strong> ${won.sub}！！`;
+      btnSpinWheel.querySelector('span').textContent = `♛ 恭喜抽中 ¥${won.amount.toLocaleString()} · 再抽一次 ♛`;
+      btnSpinWheel.disabled = false;
+      spinning = false;
       sfx.fanfare();
       launchCelebration(130);
-
-      setTimeout(() => {
-        openJackpotModal();
-      }, 650);
+      const gd = document.getElementById('grand-digits');
+      if (gd) gd.textContent = won.amount.toLocaleString();
+      setTimeout(() => openJackpotModal(), 650);
     }
-
-    requestAnimationFrame(stepAnimation);
+    requestAnimationFrame(step);
   });
 
   // --- Jackpot Voucher Modal ---
@@ -844,6 +757,8 @@
         while (walker.nextNode()) nodes.push(walker.currentNode);
         nodes.forEach((n) => { if (n.nodeValue.includes('寿星')) n.nodeValue = n.nodeValue.replaceAll('寿星', cfg.name); });
       }
+      if (Number.isInteger(cfg.forcedFirstIndex)) window.__forcedFirstIndex = cfg.forcedFirstIndex;
+      if (Array.isArray(cfg.weights)) window.__weights = cfg.weights;
       if (Array.isArray(cfg.amounts) && cfg.amounts.length === SLICES.length) {
         cfg.amounts.forEach((amt, i) => {
           const v = Number(amt);
