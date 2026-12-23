@@ -206,14 +206,55 @@
     if (sfx.enabled) sfx.ding();
   });
 
-  // --- STAGE 0 -> STAGE 1 (Zero camera permission prompts!) ---
-  document.getElementById('btn-start-surprise').addEventListener('click', () => {
+  // --- STAGE 0 -> STAGE 1 (real phone camera, file-capture fallback) ---
+  const cameraVideo = document.getElementById('camera-video');
+  const cameraCanvas = document.getElementById('camera-canvas');
+  const cameraFileInput = document.getElementById('camera-file-input');
+  const cameraPortrait = document.getElementById('camera-portrait');
+  let cameraStream = null;
+  let cameraReady = false;
+
+  function stopCameraStream() {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((t) => t.stop());
+      cameraStream = null;
+    }
+    cameraReady = false;
+    if (cameraVideo) { cameraVideo.srcObject = null; cameraVideo.hidden = true; }
+  }
+
+  async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' }, audio: false
+      });
+      cameraVideo.srcObject = cameraStream;
+      cameraVideo.hidden = false;
+      await cameraVideo.play();
+      cameraReady = cameraVideo.videoWidth > 0;
+      if (cameraReady) {
+        document.getElementById('hud-sensor-status').textContent = '前置摄像头已开启 · 已锁定寿星';
+        document.getElementById('photo-instruction').textContent = '对准镜头甜甜一笑，点击快门拍照完成采样';
+      }
+      return cameraReady;
+    } catch (e) {
+      cameraReady = false;
+      return false;
+    }
+  }
+
+  document.getElementById('btn-start-surprise').addEventListener('click', async () => {
     sfx.init();
     sfx.ding();
     showStage('photo', 0);
+    const ok = await startCamera();
+    if (!ok) {
+      document.getElementById('photo-instruction').textContent = '点击快门，用手机相机拍照完成采样';
+    }
   });
 
-  // --- STAGE 1: Zero-Permission Simulated Beauty Camera -> 98 Score ---
+  // --- STAGE 1: Real Camera Beauty Assessment -> 98 Score ---
   const cameraFrame = document.getElementById('camera-frame');
   const shutterFlash = document.getElementById('shutter-flash');
   const scanBeam = document.getElementById('scan-beam');
@@ -226,37 +267,24 @@
 
   let photoTaken = false;
 
-  document.getElementById('btn-take-photo').addEventListener('click', () => {
+  function finishCapture() {
     if (photoTaken) return;
     photoTaken = true;
     sfx.shutter();
     if (navigator.vibrate) navigator.vibrate(35);
-
     cameraFrame.classList.add('captured');
-
-    // Trigger white shutter flash
     shutterFlash.classList.add('fire');
     photoActionArea.hidden = true;
     scanBeam.hidden = false;
     photoInstruction.textContent = '照片已定格，正在进行高精度颜值测算...';
-
     const scanSteps = [
       '正在扫描五官精致度与笑容甜度...',
       '卧蚕弯度 99.8% · 眼神心动值持续飙升...',
       '警告：检测到仙女级美貌，即将突破量程！'
     ];
     scanStatusText.textContent = scanSteps[0];
-
-    setTimeout(() => {
-      sfx.tick(780, 0.08);
-      scanStatusText.textContent = scanSteps[1];
-    }, 680);
-
-    setTimeout(() => {
-      sfx.tick(940, 0.09);
-      scanStatusText.textContent = scanSteps[2];
-    }, 1360);
-
+    setTimeout(() => { sfx.tick(780, 0.08); scanStatusText.textContent = scanSteps[1]; }, 680);
+    setTimeout(() => { sfx.tick(940, 0.09); scanStatusText.textContent = scanSteps[2]; }, 1360);
     setTimeout(() => {
       scanBeam.hidden = true;
       hudSensorStatus.textContent = '颜值鉴定完成 · 98 分认证';
@@ -266,6 +294,35 @@
       sfx.ding();
       animateScoreTo98();
     }, 2050);
+  }
+
+  cameraFileInput.addEventListener('change', () => {
+    const file = cameraFileInput.files && cameraFileInput.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    cameraPortrait.src = url;
+    stopCameraStream();
+    finishCapture();
+  });
+
+  document.getElementById('btn-take-photo').addEventListener('click', async () => {
+    if (photoTaken) return;
+    if (!cameraReady) {
+      const ok = await startCamera();
+      if (!ok) { cameraFileInput.click(); return; }
+      photoInstruction.textContent = '摄像头已开启，再点一次快门拍照';
+      return;
+    }
+    const w = cameraVideo.videoWidth, h = cameraVideo.videoHeight;
+    if (w && h) {
+      cameraCanvas.width = w; cameraCanvas.height = h;
+      const ctx = cameraCanvas.getContext('2d');
+      ctx.translate(w, 0); ctx.scale(-1, 1);
+      ctx.drawImage(cameraVideo, 0, 0, w, h);
+      cameraPortrait.src = cameraCanvas.toDataURL('image/jpeg', 0.92);
+    }
+    stopCameraStream();
+    finishCapture();
   });
 
   function animateScoreTo98() {
