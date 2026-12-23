@@ -245,7 +245,7 @@
         if (portrait) portrait.style.visibility = 'hidden';
       }
       if (cameraReady) {
-        document.getElementById('hud-sensor-status').textContent = '前置摄像头已开启 · 已锁定寿星';
+        document.getElementById('hud-sensor-status').textContent = `前置摄像头已开启 · 已锁定${window.__cfgName || '寿星'}`;
         document.getElementById('photo-instruction').textContent = '对准镜头甜甜一笑，点击快门拍照完成采样';
       }
       return cameraReady;
@@ -375,7 +375,7 @@
       scanBeam.hidden = true;
       hudSensorStatus.textContent = '颜值鉴定完成 · 98 分认证';
       scanStatusText.textContent = '采样定格成功 · 击败全网 99.99% 人类';
-      photoInstruction.textContent = '恭喜通过第一关寿星颜值核验！';
+      photoInstruction.textContent = `恭喜通过第一关${window.__cfgName || '寿星'}颜值核验！`;
       beautyReport.hidden = false;
       sfx.ding();
       animateScoreTo98();
@@ -720,6 +720,8 @@
       launchCelebration(130);
       const gd = document.getElementById('grand-digits');
       if (gd) gd.textContent = won.amount.toLocaleString();
+      const vl = document.getElementById('voucher-letter');
+      if (vl) vl.innerHTML = `转盘停在了 <strong>${won.amount.toLocaleString()}</strong> ${won.sub}，连幸运转盘都偏爱我们家${window.__cfgName || '寿星'}！<br />快截图保存发给我，马上为你兑现生日大奖～`;
       setTimeout(() => openJackpotModal(), 650);
     }
     requestAnimationFrame(step);
@@ -742,6 +744,7 @@
     sfx.fanfare();
     launchCelebration(150);
     claimToast.hidden = false;
+    setTimeout(() => { jackpotModal.hidden = true; }, 900);
   });
 
   // --- Config: URL param ?c= (per-person link) overrides config.json ---
