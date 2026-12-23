@@ -528,7 +528,7 @@
   // All 9 requested amounts: 18, 28, 38, 58, 188, 588, 1888, 6888, 10888.
   // Ordered around the wheel so 10888 (index 0) is directly flanked by small amounts (18 and 28),
   // and 18 (index 1) is flanked by 38 and 10888!
-  const SLICES = [
+  let SLICES = [
     { amount: 10888, label: '¥10888', sub: '特等锦鲤', isJackpot: true },
     { amount: 18, label: '¥18', sub: '小幸运' },
     { amount: 38, label: '¥38', sub: '奶茶基金' },
@@ -758,7 +758,7 @@
 
           if (cp > 0.34 && !beat2Shown) {
             beat2Shown = true;
-            suspenseBanner.innerHTML = '寿星 98 分美貌光环发力了……再往过滑一点点！！';
+            suspenseBanner.innerHTML = `${window.__cfgName || '寿星'} 98 分美貌光环发力了……再往过滑一点点！！`;
             if (navigator.vibrate) navigator.vibrate(40);
           }
 
@@ -779,7 +779,7 @@
             sfx.ding();
             if (navigator.vibrate) navigator.vibrate([70, 40, 120]);
             readoutAmount.classList.add('jackpot-glow');
-            suspenseBanner.innerHTML = '奇迹发生！！指针滑进 <strong>&nbsp;¥10,888&nbsp;</strong> 最高大奖啦！！';
+            suspenseBanner.innerHTML = `奇迹发生！！指针滑进 <strong>&nbsp;¥${SLICES[0].amount.toLocaleString()}&nbsp;</strong> 最高大奖啦！！`;
             launchCelebration(70);
           }
         }
@@ -799,7 +799,7 @@
       drawWheel(currentWheelDeg);
       readoutAmount.textContent = '¥10888';
       readoutAmount.classList.add('jackpot-glow');
-      btnSpinWheel.querySelector('span').textContent = '♛ 恭喜抽中 ¥10,888 最高大奖 ♛';
+      btnSpinWheel.querySelector('span').textContent = `♛ 恭喜抽中 ¥${SLICES[0].amount.toLocaleString()} 最高大奖 ♛`;
 
       sfx.fanfare();
       launchCelebration(130);
@@ -830,4 +830,27 @@
     launchCelebration(150);
     claimToast.hidden = false;
   });
+
+  // --- Remote config (control panel writes config.json) ---
+  fetch('config.json?t=' + Date.now(), { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((cfg) => {
+      if (!cfg) return;
+      if (cfg.name && cfg.name !== '寿星') {
+        window.__cfgName = cfg.name;
+        document.title = document.title.replaceAll('寿星', cfg.name);
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach((n) => { if (n.nodeValue.includes('寿星')) n.nodeValue = n.nodeValue.replaceAll('寿星', cfg.name); });
+      }
+      if (Array.isArray(cfg.amounts) && cfg.amounts.length === SLICES.length) {
+        cfg.amounts.forEach((amt, i) => {
+          const v = Number(amt);
+          if (v > 0) { SLICES[i].amount = v; SLICES[i].label = '¥' + v; }
+        });
+        if (typeof drawWheel === 'function') drawWheel(currentWheelDeg);
+      }
+    })
+    .catch(() => {});
 })();
