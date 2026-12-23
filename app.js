@@ -756,7 +756,8 @@
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walker.nextNode()) nodes.push(walker.currentNode);
-      nodes.forEach((n) => { if (n.nodeValue.includes('寿星')) n.nodeValue = n.nodeValue.replaceAll('寿星', cfg.name); });
+      nodes.forEach((n) => { if (n.nodeValue.includes('寿星')) n.nodeValue = n.nodeValue.replaceAll('小寿星', cfg.name).replaceAll('寿星', cfg.name); });
+        document.querySelectorAll('[alt]').forEach((el) => { if (el.alt.includes('寿星')) el.alt = el.alt.replaceAll('小寿星', cfg.name).replaceAll('寿星', cfg.name); });
     }
     if (Number.isInteger(cfg.forcedFirstIndex)) window.__forcedFirstIndex = cfg.forcedFirstIndex;
     if (Array.isArray(cfg.weights)) window.__weights = cfg.weights;
