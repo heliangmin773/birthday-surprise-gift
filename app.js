@@ -744,28 +744,37 @@
     claimToast.hidden = false;
   });
 
-  // --- Remote config (control panel writes config.json) ---
-  fetch('config.json?t=' + Date.now(), { cache: 'no-store' })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((cfg) => {
-      if (!cfg) return;
-      if (cfg.name && cfg.name !== '寿星') {
-        window.__cfgName = cfg.name;
-        document.title = document.title.replaceAll('寿星', cfg.name);
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        const nodes = [];
-        while (walker.nextNode()) nodes.push(walker.currentNode);
-        nodes.forEach((n) => { if (n.nodeValue.includes('寿星')) n.nodeValue = n.nodeValue.replaceAll('寿星', cfg.name); });
-      }
-      if (Number.isInteger(cfg.forcedFirstIndex)) window.__forcedFirstIndex = cfg.forcedFirstIndex;
-      if (Array.isArray(cfg.weights)) window.__weights = cfg.weights;
-      if (Array.isArray(cfg.amounts) && cfg.amounts.length === SLICES.length) {
-        cfg.amounts.forEach((amt, i) => {
-          const v = Number(amt);
-          if (v > 0) { SLICES[i].amount = v; SLICES[i].label = '¥' + v; }
-        });
-        if (typeof drawWheel === 'function') drawWheel(currentWheelDeg);
-      }
-    })
-    .catch(() => {});
+  // --- Config: URL param ?c= (per-person link) overrides config.json ---
+  function applyConfig(cfg) {
+    if (!cfg) return;
+    if (cfg.name && cfg.name !== '寿星') {
+      window.__cfgName = cfg.name;
+      document.title = document.title.replaceAll('寿星', cfg.name);
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach((n) => { if (n.nodeValue.includes('寿星')) n.nodeValue = n.nodeValue.replaceAll('寿星', cfg.name); });
+    }
+    if (Number.isInteger(cfg.forcedFirstIndex)) window.__forcedFirstIndex = cfg.forcedFirstIndex;
+    if (Array.isArray(cfg.weights)) window.__weights = cfg.weights;
+    if (Array.isArray(cfg.amounts) && cfg.amounts.length === SLICES.length) {
+      cfg.amounts.forEach((amt, i) => {
+        const v = Number(amt);
+        if (v > 0) { SLICES[i].amount = v; SLICES[i].label = '¥' + v; }
+      });
+      drawWheel(currentWheelDeg);
+    }
+  }
+  const cParam = new URLSearchParams(location.search).get('c');
+  if (cParam) {
+    try {
+      const json = decodeURIComponent(escape(atob(cParam.replace(/-/g, '+').replace(/_/g, '/'))));
+      applyConfig(JSON.parse(json));
+    } catch (e) { /* fall through to default */ }
+  } else {
+    fetch('config.json?t=' + Date.now(), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(applyConfig)
+      .catch(() => {});
+  }
 })();
