@@ -313,10 +313,12 @@
       const ok = await startCamera();
       enableBtn.disabled = false;
       if (ok) {
-        enableBtn.textContent = '开始人脸检测';
-        document.getElementById('photo-instruction').textContent = '摄像头已开启！把脸放进圆圈里，准备好后点「开始人脸检测」';
-        document.getElementById('scan-status-text').textContent = '摄像头已开启 · 等待开始检测';
+        // Face is now live in the viewfinder: only now start detection.
+        enableBtn.hidden = true;
+        document.getElementById('photo-instruction').textContent = '摄像头已开启，把脸放进圆圈里，正在开始人脸检测…';
+        document.getElementById('scan-status-text').textContent = '已看到人脸画面 · 开始检测';
         document.getElementById('hud-sensor-status').textContent = '前置摄像头已开启';
+        setTimeout(runFaceAlignment, 800);
       } else {
         enableBtn.textContent = '用手机相机拍照';
         document.getElementById('photo-instruction').textContent = '摄像头没开成，点下方用手机相机拍照';
@@ -325,9 +327,6 @@
       }
       return;
     }
-    // Camera is live and face is in frame: now detection may start.
-    enableBtn.hidden = true;
-    runFaceAlignment();
   });
 
   // --- STAGE 1: Real Camera Beauty Assessment -> 98 Score ---
