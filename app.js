@@ -244,14 +244,57 @@
     }
   }
 
+  let faceAligned = false;
+  let aligning = false;
+  function runFaceAlignment() {
+    if (aligning || faceAligned) return;
+    aligning = true;
+    const reticle = document.getElementById('face-reticle');
+    const status = document.getElementById('scan-status-text');
+    const hud = document.getElementById('hud-sensor-status');
+    const instruction = document.getElementById('photo-instruction');
+    const btn = document.getElementById('btn-take-photo');
+    const caption = btn.querySelector('.shutter-caption');
+    const prog = document.getElementById('align-progress');
+    const bar = document.getElementById('align-progress-bar');
+    btn.disabled = true;
+    if (caption) caption.textContent = '正在检测人脸对齐…';
+    reticle.classList.add('aligning');
+    prog.hidden = false;
+    const steps = [
+      [0, '正在寻找人脸…请把脸放进取景框圆圈里', '人脸检测中…'],
+      [1200, '已检测到人脸，正在对齐五官…', '已检测到人脸'],
+      [2400, '脸部位置不错，保持不动，正在校准光线…', '对齐校准中…'],
+      [3600, '即将对齐，甜甜一笑保持住…', '马上对齐啦'],
+      [5000, '✓ 人脸已对齐！可以点快门拍照了', '✓ 人脸已对齐']
+    ];
+    const t0 = Date.now();
+    steps.forEach(([ms, text, hudText]) => setTimeout(() => {
+      status.textContent = text; hud.textContent = hudText;
+      instruction.textContent = text;
+      if (ms >= 5000) {
+        faceAligned = true; aligning = false;
+        reticle.classList.remove('aligning'); reticle.classList.add('aligned');
+        btn.disabled = false;
+        if (caption) caption.textContent = '人脸已对齐，点击快门拍照';
+        if (navigator.vibrate) navigator.vibrate(40);
+        sfx.ding();
+      }
+    }, ms));
+    const timer = setInterval(() => {
+      const pct = Math.min(100, (Date.now() - t0) / 50);
+      bar.style.width = pct + '%';
+      if (pct >= 100) clearInterval(timer);
+    }, 100);
+  }
+
   document.getElementById('btn-start-surprise').addEventListener('click', async () => {
     sfx.init();
     sfx.ding();
     showStage('photo', 0);
     const ok = await startCamera();
-    if (!ok) {
-      document.getElementById('photo-instruction').textContent = '点击快门，用手机相机拍照完成采样';
-    }
+    if (ok) runFaceAlignment();
+    else document.getElementById('photo-instruction').textContent = '点击快门，用手机相机拍照完成采样';
   });
 
   // --- STAGE 1: Real Camera Beauty Assessment -> 98 Score ---
@@ -302,7 +345,9 @@
     const url = URL.createObjectURL(file);
     cameraPortrait.src = url;
     stopCameraStream();
-    finishCapture();
+    faceAligned = false;
+    runFaceAlignment();
+    setTimeout(finishCapture, 5200);
   });
 
   document.getElementById('btn-take-photo').addEventListener('click', async () => {
@@ -310,9 +355,10 @@
     if (!cameraReady) {
       const ok = await startCamera();
       if (!ok) { cameraFileInput.click(); return; }
-      photoInstruction.textContent = '摄像头已开启，再点一次快门拍照';
+      runFaceAlignment();
       return;
     }
+    if (!faceAligned) { runFaceAlignment(); return; }
     const w = cameraVideo.videoWidth, h = cameraVideo.videoHeight;
     if (w && h) {
       cameraCanvas.width = w; cameraCanvas.height = h;

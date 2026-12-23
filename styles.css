@@ -1265,3 +1265,12 @@ body::before {
   .wheel-stage { width: 274px; }
   .voucher-amount-box .grand-digits { font-size: 2.4rem; }
 }
+
+/* Face alignment states */
+.face-reticle.aligning{border-color:#ffb020;border-style:solid}
+.face-reticle.aligned{border-color:#2ecc71;border-style:solid;box-shadow:0 0 0 3px rgba(46,204,113,.35),0 0 24px rgba(46,204,113,.55)}
+.align-progress{margin:8px auto 2px;width:78%;height:6px;border-radius:999px;background:rgba(255,255,255,.35);overflow:hidden}
+.align-progress-bar{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#ffb020,#2ecc71);transition:width .2s linear}
+.shutter-btn-wrap:disabled{opacity:.45;cursor:not-allowed}
+.shutter-btn-wrap:disabled .shutter-outer{border-color:#bbb;box-shadow:none}
+.shutter-btn-wrap:disabled .shutter-inner{background:#ccc}
