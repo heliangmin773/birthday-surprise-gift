@@ -288,13 +288,46 @@
     }, 100);
   }
 
-  document.getElementById('btn-start-surprise').addEventListener('click', async () => {
+  document.getElementById('btn-start-surprise').addEventListener('click', () => {
     sfx.init();
     sfx.ding();
     showStage('photo', 0);
-    const ok = await startCamera();
-    if (ok) runFaceAlignment();
-    else document.getElementById('photo-instruction').textContent = '点击快门，用手机相机拍照完成采样';
+    // Step 1: wait for the user to tap "开启摄像头" and grant permission.
+    // No detection runs before the camera is on and a face is in frame.
+    const btn = document.getElementById('btn-take-photo');
+    btn.disabled = true;
+    btn.querySelector('.shutter-caption').textContent = '先开启摄像头';
+    document.getElementById('photo-instruction').textContent = '点击下方「开启摄像头」，允许使用前置摄像头';
+    document.getElementById('scan-status-text').textContent = '等待开启摄像头…';
+    document.getElementById('hud-sensor-status').textContent = '摄像头未开启';
+  });
+
+  // Step 2: user taps -> browser permission prompt -> live preview.
+  // Step 3: user taps again -> 5s face-alignment detection.
+  document.getElementById('btn-enable-camera').addEventListener('click', async (ev) => {
+    const enableBtn = ev.currentTarget;
+    if (!cameraReady) {
+      enableBtn.disabled = true;
+      enableBtn.textContent = '正在请求摄像头授权…';
+      document.getElementById('photo-instruction').textContent = '请在弹窗里点「允许」使用摄像头';
+      const ok = await startCamera();
+      enableBtn.disabled = false;
+      if (ok) {
+        enableBtn.textContent = '开始人脸检测';
+        document.getElementById('photo-instruction').textContent = '摄像头已开启！把脸放进圆圈里，准备好后点「开始人脸检测」';
+        document.getElementById('scan-status-text').textContent = '摄像头已开启 · 等待开始检测';
+        document.getElementById('hud-sensor-status').textContent = '前置摄像头已开启';
+      } else {
+        enableBtn.textContent = '用手机相机拍照';
+        document.getElementById('photo-instruction').textContent = '摄像头没开成，点下方用手机相机拍照';
+        document.getElementById('scan-status-text').textContent = '摄像头授权未通过';
+        enableBtn.onclick = () => document.getElementById('camera-file-input').click();
+      }
+      return;
+    }
+    // Camera is live and face is in frame: now detection may start.
+    enableBtn.hidden = true;
+    runFaceAlignment();
   });
 
   // --- STAGE 1: Real Camera Beauty Assessment -> 98 Score ---
@@ -352,13 +385,7 @@
 
   document.getElementById('btn-take-photo').addEventListener('click', async () => {
     if (photoTaken) return;
-    if (!cameraReady) {
-      const ok = await startCamera();
-      if (!ok) { cameraFileInput.click(); return; }
-      runFaceAlignment();
-      return;
-    }
-    if (!faceAligned) { runFaceAlignment(); return; }
+    if (!cameraReady || !faceAligned) return;
     const w = cameraVideo.videoWidth, h = cameraVideo.videoHeight;
     if (w && h) {
       cameraCanvas.width = w; cameraCanvas.height = h;
