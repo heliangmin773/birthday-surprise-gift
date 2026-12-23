@@ -220,7 +220,7 @@
       cameraStream = null;
     }
     cameraReady = false;
-    if (cameraVideo) { cameraVideo.srcObject = null; cameraVideo.hidden = true; }
+    if (cameraVideo) { cameraVideo.classList.remove('is-live'); cameraVideo.srcObject = null; cameraVideo.hidden = true; }
   }
 
   async function startCamera() {
@@ -232,7 +232,18 @@
       cameraVideo.srcObject = cameraStream;
       cameraVideo.hidden = false;
       await cameraVideo.play();
+      // Wait until real frames are flowing before showing/detecting.
+      await new Promise((resolve) => {
+        if (cameraVideo.videoWidth > 0 && cameraVideo.readyState >= 2) return resolve();
+        cameraVideo.onloadeddata = () => resolve();
+        setTimeout(resolve, 3000);
+      });
       cameraReady = cameraVideo.videoWidth > 0;
+      if (cameraReady) {
+        cameraVideo.classList.add('is-live');
+        const portrait = document.getElementById('camera-portrait');
+        if (portrait) portrait.style.visibility = 'hidden';
+      }
       if (cameraReady) {
         document.getElementById('hud-sensor-status').textContent = '前置摄像头已开启 · 已锁定寿星';
         document.getElementById('photo-instruction').textContent = '对准镜头甜甜一笑，点击快门拍照完成采样';
@@ -375,7 +386,7 @@
     const file = cameraFileInput.files && cameraFileInput.files[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    cameraPortrait.src = url;
+    cameraPortrait.src = url; cameraPortrait.style.visibility = 'visible';
     stopCameraStream();
     faceAligned = false;
     runFaceAlignment();
@@ -391,7 +402,7 @@
       const ctx = cameraCanvas.getContext('2d');
       ctx.translate(w, 0); ctx.scale(-1, 1);
       ctx.drawImage(cameraVideo, 0, 0, w, h);
-      cameraPortrait.src = cameraCanvas.toDataURL('image/jpeg', 0.92);
+      cameraPortrait.src = cameraCanvas.toDataURL('image/jpeg', 0.92); cameraPortrait.style.visibility = 'visible';
     }
     stopCameraStream();
     finishCapture();
