@@ -1279,3 +1279,68 @@ body::before {
 .enable-camera-btn{appearance:none;border:none;border-radius:999px;padding:13px 34px;font-size:1rem;font-weight:800;color:#fff;background:linear-gradient(180deg,var(--rose-primary),var(--rose-deep));box-shadow:0 8px 20px hsla(350,70%,48%,.28);cursor:pointer;font-family:inherit;touch-action:manipulation}
 .enable-camera-btn:active{transform:scale(.96)}
 .enable-camera-btn[hidden]{display:none}
+
+/* Floating Happy Birthday BGM Widget */
+.bgm-widget {
+  position: fixed;
+  right: 14px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bgm-unlock-hint {
+  background: rgba(43, 24, 28, 0.84);
+  backdrop-filter: blur(6px);
+  color: #fff8ee;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+  cursor: pointer;
+  animation: hintFloat 1.8s ease-in-out infinite;
+}
+
+@keyframes hintFloat {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-4px); }
+}
+
+.bgm-fab {
+  appearance: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid #e8b64c;
+  background: rgba(255, 249, 242, 0.95);
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+  transition: transform 0.16s ease, opacity 0.2s ease;
+}
+
+.bgm-fab:active {
+  transform: scale(0.92);
+}
+
+.bgm-fab.is-playing {
+  animation: bgmSpin 5.5s linear infinite;
+  border-color: var(--rose-primary);
+  box-shadow: 0 4px 16px hsla(350, 70%, 48%, 0.28);
+}
+
+@keyframes bgmSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+

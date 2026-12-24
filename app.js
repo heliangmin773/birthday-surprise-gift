@@ -13,7 +13,7 @@
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         this.ctx = new AudioCtx();
       }
-      if (this.ctx && this.ctx.state === 'suspended') {
+      if (this.ctx && this.ctx.state !== 'running') {
         this.ctx.resume().catch(() => {});
       }
     }
@@ -73,41 +73,255 @@
 
   const sfx = new SoundEngine();
 
-  // --- Happy Birthday BGM (synthesized, loops) ---
-  let bgmTimer = null;
-  function playBirthdayOnce() {
-    // G G A G C B | G G A G D C | G G G' E C B A | F F E C D C
-    const N = { G: 392, A: 440, B: 493.88, C: 523.25, D: 587.33, E: 659.25, F: 698.46, G2: 783.99 };
-    const seq = [
-      ['G',.75],['G',.25],['A',1],['G',1],['C',1],['B',2],
-      ['G',.75],['G',.25],['A',1],['G',1],['D',1],['C',2],
-      ['G',.75],['G',.25],['G2',1],['E',1],['C',1],['B',1],['A',2],
-      ['F',.75],['F',.25],['E',1],['C',1],['D',1],['C',2]
+  // --- Reliable Happy Birthday Music-Box BGM (16-bit PCM WAV <audio loop> for iOS/WeChat/Android) ---
+  // Uses HTML5 <audio> media channel (+ navigator.audioSession = 'playback') so it plays reliably
+  // even when iPhone silent switch is on, auto-plays in WeChat via WeixinJSBridgeReady, retries across
+  // click/touchend/pointerup if browser blocks initial autoplay, and recovers after camera permission dialogs.
+  function buildHappyBirthdayWavUrl() {
+    const sampleRate = 22050;
+    const beat = 0.43; // warm gentle music-box tempo
+    const P = {
+      F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94,
+      C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+      C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99
+    };
+
+    // Melody + warm music-box accompaniment chords
+    const score = [
+      // Phrase 1: 祝你生日快乐
+      { m: 'G4', d: 0.72 },
+      { m: 'G4', d: 0.28 },
+      { m: 'A4', d: 1.0, c: ['C4', 'E4'] },
+      { m: 'G4', d: 1.0 },
+      { m: 'C5', d: 1.0, c: ['E4'] },
+      { m: 'B4', d: 2.0, c: ['G3', 'D4'] },
+      // Phrase 2: 祝你生日快乐
+      { m: 'G4', d: 0.72 },
+      { m: 'G4', d: 0.28 },
+      { m: 'A4', d: 1.0, c: ['G3', 'F4'] },
+      { m: 'G4', d: 1.0 },
+      { m: 'D5', d: 1.0, c: ['F4'] },
+      { m: 'C5', d: 2.0, c: ['C4', 'E4'] },
+      // Phrase 3: 祝你生日快乐
+      { m: 'G4', d: 0.72 },
+      { m: 'G4', d: 0.28 },
+      { m: 'G5', d: 1.0, c: ['C4', 'E4'] },
+      { m: 'E5', d: 1.0 },
+      { m: 'C5', d: 1.0, c: ['F3', 'C4'] },
+      { m: 'B4', d: 1.0 },
+      { m: 'A4', d: 2.0, c: ['F3', 'C4', 'F4'] },
+      // Phrase 4: 祝你生日快乐
+      { m: 'F5', d: 0.72 },
+      { m: 'F5', d: 0.28 },
+      { m: 'E5', d: 1.0, c: ['C4', 'G4'] },
+      { m: 'C5', d: 1.0 },
+      { m: 'D5', d: 1.0, c: ['G3', 'B3', 'F4'] },
+      { m: 'C5', d: 2.6, c: ['C4', 'E4', 'G4'] }
     ];
-    const beat = 0.42;
-    let t = 0;
-    seq.forEach(([n, d]) => { sfx.tone(N[n], d * beat * 0.95, 'triangle', 0.07, t); t += d * beat; });
-    return t * 1000;
+
+    const totalBeats = score.reduce((acc, item) => acc + item.d, 0) + 1.4;
+    const totalSamples = Math.ceil(totalBeats * beat * sampleRate);
+    const pcm = new Float32Array(totalSamples);
+    const TWO_PI = Math.PI * 2;
+
+    function addBellNote(freq, startSec, ringSec, amp) {
+      const iStart = Math.floor(startSec * sampleRate);
+      const iEnd = Math.min(totalSamples, iStart + Math.floor(ringSec * sampleRate));
+      const attackSamples = Math.max(1, Math.floor(0.008 * sampleRate));
+      for (let i = iStart; i < iEnd; i++) {
+        const localIdx = i - iStart;
+        const t = localIdx / sampleRate;
+        const attack = localIdx < attackSamples ? localIdx / attackSamples : 1;
+        // Celesta / music-box harmonic envelope
+        const env1 = Math.exp(-t * 2.6);
+        const env2 = Math.exp(-t * 5.8);
+        const env3 = Math.exp(-t * 9.5);
+        const wave =
+          0.70 * Math.sin(TWO_PI * freq * t) * env1 +
+          0.21 * Math.sin(TWO_PI * freq * 2 * t) * env2 +
+          0.09 * Math.sin(TWO_PI * freq * 3 * t) * env3;
+        pcm[i] += amp * attack * wave;
+      }
+    }
+
+    let cursorSec = 0.06;
+    for (const step of score) {
+      const durSec = step.d * beat;
+      addBellNote(P[step.m], cursorSec, Math.max(durSec * 1.45, 0.55), 0.34);
+      if (step.c) {
+        step.c.forEach((cn, idx) => {
+          addBellNote(P[cn], cursorSec + idx * 0.018, Math.max(durSec * 1.6, 0.8), 0.12);
+        });
+      }
+      cursorSec += durSec;
+    }
+
+    // Encode 16-bit mono RIFF WAVE
+    const dataBytes = totalSamples * 2;
+    const buffer = new ArrayBuffer(44 + dataBytes);
+    const view = new DataView(buffer);
+    const writeStr = (offset, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataBytes, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true); // PCM chunk size
+    view.setUint16(20, 1, true);  // PCM format
+    view.setUint16(22, 1, true);  // Mono
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataBytes, true);
+
+    let offset = 44;
+    for (let i = 0; i < totalSamples; i++) {
+      const s = Math.max(-0.98, Math.min(0.98, pcm[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      offset += 2;
+    }
+
+    return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
   }
-  function startBgm() {
-    if (bgmTimer) return;
-    sfx.init();
-    const loop = () => { const ms = playBirthdayOnce(); bgmTimer = setTimeout(loop, ms + 1200); };
-    loop();
-    const b = document.getElementById('btn-bgm'); if (b) b.textContent = '🎵';
-  }
-  function stopBgm() {
-    if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
-    const b = document.getElementById('btn-bgm'); if (b) b.textContent = '🔇';
-  }
-  document.addEventListener('pointerdown', function once() {
-    document.removeEventListener('pointerdown', once);
-    startBgm();
-  });
+
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+      navigator.audioSession.type = 'playback';
+    }
+  } catch (_e) {}
+
+  const bgmAudio = new Audio();
+  bgmAudio.preload = 'auto';
+  bgmAudio.loop = true;
+  bgmAudio.volume = 0.72;
+  bgmAudio.setAttribute('playsinline', '');
+  bgmAudio.setAttribute('webkit-playsinline', '');
+  bgmAudio.src = buildHappyBirthdayWavUrl();
+
   const bgmBtn = document.getElementById('btn-bgm');
-  if (bgmBtn) bgmBtn.addEventListener('click', (e) => {
+  const bgmHint = document.getElementById('bgm-unlock-hint');
+  const btnSoundToggle = document.getElementById('btn-sound-toggle');
+  const soundIcon = document.getElementById('sound-icon');
+
+  let userMutedBgm = false;
+  let bgmPlaying = false;
+  let unlockListenersActive = false;
+
+  function syncAudioUi() {
+    const active = !userMutedBgm && !bgmAudio.paused;
+    bgmPlaying = active;
+    if (bgmBtn) {
+      bgmBtn.textContent = userMutedBgm ? '🔇' : '🎵';
+      bgmBtn.classList.toggle('is-playing', active);
+    }
+    if (soundIcon) {
+      soundIcon.textContent = userMutedBgm ? '✕ 静音' : '♪ 生日歌开';
+    }
+    if (bgmHint) {
+      bgmHint.hidden = userMutedBgm || active;
+    }
+  }
+
+  bgmAudio.addEventListener('play', syncAudioUi);
+  bgmAudio.addEventListener('playing', () => {
+    syncAudioUi();
+    removeUnlockListeners();
+  });
+  bgmAudio.addEventListener('pause', syncAudioUi);
+
+  async function tryPlayBgm() {
+    if (userMutedBgm) {
+      syncAudioUi();
+      return false;
+    }
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (_e) {}
+    sfx.init();
+    try {
+      await bgmAudio.play();
+      syncAudioUi();
+      if (!bgmAudio.paused) {
+        removeUnlockListeners();
+        return true;
+      }
+    } catch (_err) {
+      // Browser blocked un-interacted autoplay: show gentle tap hint & keep gesture unlock active
+      if (bgmHint && !userMutedBgm) bgmHint.hidden = false;
+      installUnlockListeners();
+    }
+    syncAudioUi();
+    return false;
+  }
+
+  function onUserGestureUnlock() {
+    if (userMutedBgm) {
+      removeUnlockListeners();
+      return;
+    }
+    if (!bgmAudio.paused) {
+      removeUnlockListeners();
+      return;
+    }
+    tryPlayBgm();
+  }
+
+  const UNLOCK_EVENTS = ['click', 'touchend', 'pointerup', 'keydown'];
+  function installUnlockListeners() {
+    if (unlockListenersActive) return;
+    unlockListenersActive = true;
+    UNLOCK_EVENTS.forEach((evt) => {
+      document.addEventListener(evt, onUserGestureUnlock, { capture: true, passive: true });
+    });
+  }
+
+  function removeUnlockListeners() {
+    if (!unlockListenersActive) return;
+    unlockListenersActive = false;
+    UNLOCK_EVENTS.forEach((evt) => {
+      document.removeEventListener(evt, onUserGestureUnlock, { capture: true });
+    });
+  }
+
+  function toggleAllSound(e) {
+    if (e) e.stopPropagation();
+    userMutedBgm = !userMutedBgm;
+    sfx.enabled = !userMutedBgm;
+    if (userMutedBgm) {
+      bgmAudio.pause();
+      removeUnlockListeners();
+      syncAudioUi();
+    } else {
+      tryPlayBgm();
+    }
+  }
+
+  if (bgmBtn) bgmBtn.addEventListener('click', toggleAllSound);
+  if (bgmHint) bgmHint.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (bgmTimer) stopBgm(); else startBgm();
+    userMutedBgm = false;
+    sfx.enabled = true;
+    tryPlayBgm();
+  });
+  if (btnSoundToggle) btnSoundToggle.addEventListener('click', toggleAllSound);
+
+  // Auto-start immediately on open where supported + WeChat WeixinJSBridgeReady hook
+  installUnlockListeners();
+  tryPlayBgm();
+  document.addEventListener('WeixinJSBridgeReady', () => { tryPlayBgm(); }, false);
+  if (typeof window.WeixinJSBridge === 'object' && window.WeixinJSBridge.invoke) {
+    try { window.WeixinJSBridge.invoke('getNetworkType', {}, () => { tryPlayBgm(); }); } catch (_e) {}
+  }
+  window.addEventListener('pageshow', () => { if (!userMutedBgm && bgmAudio.paused) tryPlayBgm(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !userMutedBgm && bgmAudio.paused) {
+      tryPlayBgm();
+    }
   });
 
   // --- Confetti & Rose Petals Canvas Particle System ---
@@ -234,15 +448,6 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // Sound toggle
-  const btnSoundToggle = document.getElementById('btn-sound-toggle');
-  const soundIcon = document.getElementById('sound-icon');
-  btnSoundToggle.addEventListener('click', () => {
-    sfx.enabled = !sfx.enabled;
-    soundIcon.textContent = sfx.enabled ? '♪ 音效开' : '✕ 静音';
-    if (sfx.enabled) sfx.ding();
-  });
-
   // --- STAGE 0 -> STAGE 1 (real phone camera, file-capture fallback) ---
   const cameraVideo = document.getElementById('camera-video');
   const cameraCanvas = document.getElementById('camera-canvas');
@@ -289,6 +494,11 @@
     } catch (e) {
       cameraReady = false;
       return false;
+    } finally {
+      // Mobile OS camera permission dialog often pauses audio; automatically resume Happy Birthday BGM
+      if (!userMutedBgm && bgmAudio.paused) {
+        setTimeout(() => { if (!userMutedBgm && bgmAudio.paused) tryPlayBgm(); }, 120);
+      }
     }
   }
 
